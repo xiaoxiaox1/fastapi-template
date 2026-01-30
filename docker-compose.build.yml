@@ -1,0 +1,8 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    image: fastapi-template:latest
+    environment:
+      - ENVIRONMENT=production

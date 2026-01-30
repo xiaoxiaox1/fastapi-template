@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      # Use host.docker.internal to access services on the host machine
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@host.docker.internal:5432/fastapi_db
+      - REDIS_URL=redis://host.docker.internal:6379/0
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

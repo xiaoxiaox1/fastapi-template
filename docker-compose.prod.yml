@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  api:
+    image: fastapi-template:latest
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      # These should be set in the deployment environment or .env file
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+    env_file:
+      - .env
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
