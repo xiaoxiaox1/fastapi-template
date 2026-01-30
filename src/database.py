@@ -1,6 +1,7 @@
 """
 Database connection and session management using async SQLAlchemy.
 """
+
 from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
@@ -9,7 +10,7 @@ from sqlalchemy.dialects.postgresql import UUID
 import uuid
 from datetime import datetime
 
-from src.config import settings
+from .config import settings
 
 # Create async engine with connection pooling
 engine = create_async_engine(
@@ -34,28 +35,21 @@ AsyncSessionLocal = async_sessionmaker(
 
 class Base(DeclarativeBase):
     """Declarative base for all database models."""
+
     pass
 
 
 class BaseModel(Base):
     """Base model with common fields for all database models."""
+
     __abstract__ = True
-    
-    id = Column(
-        UUID(as_uuid=True),
-        primary_key=True,
-        default=uuid.uuid4,
-        index=True
-    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     created_at = Column(
-        DateTime(timezone=True), 
-        server_default=func.now(), 
-        nullable=False
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     updated_at = Column(
-        DateTime(timezone=True), 
-        server_default=func.now(), 
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
 
@@ -78,10 +72,10 @@ get_db_session = get_db
 async def create_tables():
     """Create all database tables."""
     # Import all models to ensure they are registered with SQLAlchemy
-    from src.users.models import User  # noqa: F401
-    from src.posts.models import Post  # noqa: F401
-    from src.auth.models import RefreshToken  # noqa: F401
-    
+    from ..users.models import User  # noqa: F401
+    from ..posts.models import Post  # noqa: F401
+    from ..auth.models import RefreshToken  # noqa: F401
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

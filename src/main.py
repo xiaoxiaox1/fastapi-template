@@ -1,6 +1,7 @@
 """
 FastAPI application initialization and configuration.
 """
+
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -8,25 +9,28 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 from pydantic import ValidationError
 
-from src.config import settings
-from src.database import engine
-from src.auth.router import router as auth_router
-from src.users.router import router as users_router
-from src.posts.router import router as posts_router
-from src.exceptions import (
+from .config import settings
+from .database import engine
+from .auth.router import router as auth_router
+from .users.router import router as users_router
+from .posts.router import router as posts_router
+from .exceptions import (
     APIException,
     api_exception_handler,
     database_exception_handler,
     validation_exception_handler,
-    general_exception_handler
+    general_exception_handler,
 )
-from src.middleware import LoggingMiddleware, SecurityHeadersMiddleware, PerformanceMonitoringMiddleware
+from .middleware import (
+    LoggingMiddleware,
+    SecurityHeadersMiddleware,
+    PerformanceMonitoringMiddleware,
+)
 
 
 # Configure logging
 logging.basicConfig(
-    level=getattr(logging, settings.LOG_LEVEL),
-    format=settings.LOG_FORMAT
+    level=getattr(logging, settings.LOG_LEVEL), format=settings.LOG_FORMAT
 )
 logger = logging.getLogger(__name__)
 
@@ -37,7 +41,7 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info(f"Starting {settings.APP_NAME} in {settings.ENVIRONMENT} environment")
     logger.info(f"Debug mode: {settings.DEBUG}")
-    
+
     # Validate configuration
     try:
         # Test database connection
@@ -47,9 +51,9 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Database connection failed: {e}")
         raise
-    
+
     yield
-    
+
     # Shutdown
     logger.info("Shutting down application")
     await engine.dispose()
@@ -57,12 +61,12 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
-    
+
     # Determine if docs should be enabled
     docs_url = settings.DOCS_URL if not settings.is_production() else None
     redoc_url = settings.REDOC_URL if not settings.is_production() else None
     openapi_url = settings.OPENAPI_URL if not settings.is_production() else None
-    
+
     app = FastAPI(
         title=settings.APP_NAME,
         description="""
@@ -120,19 +124,16 @@ def create_app() -> FastAPI:
         servers=[
             {
                 "url": f"http://localhost:{settings.PORT}",
-                "description": "Development server"
+                "description": "Development server",
             },
-            {
-                "url": "https://api.example.com",
-                "description": "Production server"
-            }
-        ]
+            {"url": "https://api.example.com", "description": "Production server"},
+        ],
     )
 
     # Add custom middleware (order matters - last added is executed first)
     app.add_middleware(
-        PerformanceMonitoringMiddleware, 
-        slow_request_threshold=settings.SLOW_REQUEST_THRESHOLD
+        PerformanceMonitoringMiddleware,
+        slow_request_threshold=settings.SLOW_REQUEST_THRESHOLD,
     )
     app.add_middleware(SecurityHeadersMiddleware, environment=settings.ENVIRONMENT)
     app.add_middleware(LoggingMiddleware)
@@ -178,10 +179,10 @@ app = create_app()
                         "environment": "development",
                         "version": "1.0.0",
                         "timestamp": "2024-01-15T10:30:00Z",
-                        "database": "connected"
+                        "database": "connected",
                     }
                 }
-            }
+            },
         },
         503: {
             "description": "Service is unhealthy",
@@ -193,22 +194,22 @@ app = create_app()
                         "version": "1.0.0",
                         "timestamp": "2024-01-15T10:30:00Z",
                         "database": "disconnected",
-                        "errors": ["Database connection failed"]
+                        "errors": ["Database connection failed"],
                     }
                 }
-            }
-        }
-    }
+            },
+        },
+    },
 )
 async def health_check():
     """
     Health check endpoint for monitoring and load balancers.
-    
+
     Returns the current status of the API and its dependencies.
     This endpoint does not require authentication.
     """
     from datetime import datetime
-    
+
     try:
         # Test database connection
         async with engine.begin() as conn:
@@ -220,18 +221,18 @@ async def health_check():
         database_status = "disconnected"
         status = "unhealthy"
         status_code = 503
-    
+
     response_data = {
         "status": status,
         "environment": settings.ENVIRONMENT,
         "version": "1.0.0",
         "timestamp": datetime.utcnow().isoformat() + "Z",
-        "database": database_status
+        "database": database_status,
     }
-    
+
     if status == "unhealthy":
         response_data["errors"] = [f"Database connection failed"]
-    
+
     return response_data
 
 
@@ -256,101 +257,92 @@ async def health_check():
                                 "status": "healthy",
                                 "response_time_ms": 15,
                                 "pool_size": 10,
-                                "active_connections": 2
+                                "active_connections": 2,
                             },
                             "memory": {
                                 "status": "healthy",
                                 "usage_mb": 128,
-                                "available_mb": 1024
-                            }
-                        }
+                                "available_mb": 1024,
+                            },
+                        },
                     }
                 }
-            }
+            },
         }
-    }
+    },
 )
 async def detailed_health_check():
     """
     Detailed health check endpoint with comprehensive system information.
-    
+
     Returns detailed information about system components and their health status.
     This endpoint does not require authentication.
     """
     import psutil
     from datetime import datetime
     import time
-    
+
     start_time = time.time()
     components = {}
     overall_status = "healthy"
     errors = []
-    
+
     # Database health check
     try:
         db_start = time.time()
         async with engine.begin() as conn:
             await conn.execute("SELECT 1")
         db_response_time = (time.time() - db_start) * 1000
-        
+
         components["database"] = {
             "status": "healthy",
             "response_time_ms": round(db_response_time, 2),
             "pool_size": settings.DATABASE_POOL_SIZE,
-            "active_connections": engine.pool.checkedout()
+            "active_connections": engine.pool.checkedout(),
         }
     except Exception as e:
-        components["database"] = {
-            "status": "unhealthy",
-            "error": str(e)
-        }
+        components["database"] = {"status": "unhealthy", "error": str(e)}
         overall_status = "unhealthy"
         errors.append("Database connection failed")
-    
+
     # Memory health check
     try:
         memory = psutil.virtual_memory()
         process = psutil.Process()
         process_memory = process.memory_info()
-        
+
         components["memory"] = {
             "status": "healthy",
             "usage_mb": round(process_memory.rss / 1024 / 1024, 2),
             "available_mb": round(memory.available / 1024 / 1024, 2),
-            "usage_percent": memory.percent
+            "usage_percent": memory.percent,
         }
     except Exception as e:
-        components["memory"] = {
-            "status": "unknown",
-            "error": str(e)
-        }
-    
+        components["memory"] = {"status": "unknown", "error": str(e)}
+
     # CPU health check
     try:
         cpu_percent = psutil.cpu_percent(interval=0.1)
         components["cpu"] = {
             "status": "healthy" if cpu_percent < 80 else "warning",
             "usage_percent": cpu_percent,
-            "cores": psutil.cpu_count()
+            "cores": psutil.cpu_count(),
         }
     except Exception as e:
-        components["cpu"] = {
-            "status": "unknown",
-            "error": str(e)
-        }
-    
+        components["cpu"] = {"status": "unknown", "error": str(e)}
+
     response_data = {
         "status": overall_status,
         "environment": settings.ENVIRONMENT,
         "version": "1.0.0",
         "timestamp": datetime.utcnow().isoformat() + "Z",
         "uptime_seconds": round(time.time() - start_time, 2),
-        "components": components
+        "components": components,
     }
-    
+
     if errors:
         response_data["errors"] = errors
-    
+
     return response_data
 
 
@@ -364,12 +356,9 @@ async def detailed_health_check():
             "description": "Application is ready",
             "content": {
                 "application/json": {
-                    "example": {
-                        "ready": True,
-                        "timestamp": "2024-01-15T10:30:00Z"
-                    }
+                    "example": {"ready": True, "timestamp": "2024-01-15T10:30:00Z"}
                 }
-            }
+            },
         },
         503: {
             "description": "Application is not ready",
@@ -378,36 +367,33 @@ async def detailed_health_check():
                     "example": {
                         "ready": False,
                         "timestamp": "2024-01-15T10:30:00Z",
-                        "reason": "Database not available"
+                        "reason": "Database not available",
                     }
                 }
-            }
-        }
-    }
+            },
+        },
+    },
 )
 async def readiness_check():
     """
     Readiness check endpoint for Kubernetes and container orchestration.
-    
+
     Returns whether the application is ready to serve requests.
     This endpoint does not require authentication.
     """
     from datetime import datetime
-    
+
     try:
         # Test database connection
         async with engine.begin() as conn:
             await conn.execute("SELECT 1")
-        
-        return {
-            "ready": True,
-            "timestamp": datetime.utcnow().isoformat() + "Z"
-        }
+
+        return {"ready": True, "timestamp": datetime.utcnow().isoformat() + "Z"}
     except Exception as e:
         return {
             "ready": False,
             "timestamp": datetime.utcnow().isoformat() + "Z",
-            "reason": "Database not available"
+            "reason": "Database not available",
         }
 
 
@@ -421,28 +407,22 @@ async def readiness_check():
             "description": "Application is alive",
             "content": {
                 "application/json": {
-                    "example": {
-                        "alive": True,
-                        "timestamp": "2024-01-15T10:30:00Z"
-                    }
+                    "example": {"alive": True, "timestamp": "2024-01-15T10:30:00Z"}
                 }
-            }
+            },
         }
-    }
+    },
 )
 async def liveness_check():
     """
     Liveness check endpoint for Kubernetes and container orchestration.
-    
+
     Returns whether the application is alive and responding.
     This endpoint does not require authentication and should always return 200.
     """
     from datetime import datetime
-    
-    return {
-        "alive": True,
-        "timestamp": datetime.utcnow().isoformat() + "Z"
-    }
+
+    return {"alive": True, "timestamp": datetime.utcnow().isoformat() + "Z"}
 
 
 @app.get(
@@ -462,17 +442,17 @@ async def liveness_check():
                         "docs_url": "/docs",
                         "redoc_url": "/redoc",
                         "health_check": "/health",
-                        "api_prefix": "/api/v1"
+                        "api_prefix": "/api/v1",
                     }
                 }
-            }
+            },
         }
-    }
+    },
 )
 async def root():
     """
     Root endpoint providing basic API information.
-    
+
     Returns information about the API including documentation URLs
     and available endpoints. This endpoint does not require authentication.
     """
@@ -483,23 +463,23 @@ async def root():
         "docs_url": "/docs" if not settings.is_production() else None,
         "redoc_url": "/redoc" if not settings.is_production() else None,
         "health_check": "/health",
-        "api_prefix": settings.API_V1_PREFIX
+        "api_prefix": settings.API_V1_PREFIX,
     }
 
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     # Configure uvicorn logging
     log_config = uvicorn.config.LOGGING_CONFIG
     log_config["formatters"]["default"]["fmt"] = settings.LOG_FORMAT
     log_config["formatters"]["access"]["fmt"] = settings.LOG_FORMAT
-    
+
     uvicorn.run(
         "src.main:app",
         host=settings.HOST,
         port=settings.PORT,
         reload=settings.is_development(),
         log_level=settings.LOG_LEVEL.lower(),
-        log_config=log_config
+        log_config=log_config,
     )

@@ -1,0 +1,17 @@
+[Unit]
+Description=FastAPI Application
+After=network.target
+
+[Service]
+Type=exec
+User=fastapi
+Group=fastapi
+WorkingDirectory=/opt/fastapi-template
+Environment=PATH=/opt/fastapi-template/venv/bin
+ExecStart=/opt/fastapi-template/venv/bin/uvicorn src.main:app --host 0.0.0.0 --port 8000
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

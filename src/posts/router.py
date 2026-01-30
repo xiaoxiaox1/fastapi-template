@@ -1,32 +1,33 @@
 """
 Post management endpoints and routes.
 """
+
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.dependencies import get_current_active_user, get_optional_current_user
-from src.database import get_db_session
-from src.posts.dependencies import (
+from ..auth.dependencies import get_current_active_user, get_optional_current_user
+from ..database import get_db_session
+from .dependencies import (
     get_post_service,
     get_post_by_id,
     get_post_by_slug,
     get_owned_post_by_id,
-    get_editable_post_by_id
+    get_editable_post_by_id,
 )
-from src.posts.models import Post
-from src.posts.schemas import (
+from .models import Post
+from .schemas import (
     PostCreate,
     PostUpdate,
     PostResponse,
     PostListResponse,
     PostFilters,
-    PostSummary
+    PostSummary,
 )
-from src.posts.service import PostService
-from src.users.models import User
+from .service import PostService
+from ..users.models import User
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -54,23 +55,19 @@ router = APIRouter(prefix="/posts", tags=["posts"])
                             "username": "john_doe",
                             "first_name": "John",
                             "last_name": "Doe",
-                            "is_creator": False
+                            "is_creator": False,
                         },
                         "created_at": "2024-01-15T10:30:00Z",
-                        "updated_at": None
+                        "updated_at": None,
                     }
                 }
-            }
+            },
         },
         401: {
             "description": "Authentication required",
             "content": {
-                "application/json": {
-                    "example": {
-                        "detail": "Not authenticated"
-                    }
-                }
-            }
+                "application/json": {"example": {"detail": "Not authenticated"}}
+            },
         },
         422: {
             "description": "Validation error",
@@ -82,28 +79,28 @@ router = APIRouter(prefix="/posts", tags=["posts"])
                                 "type": "value_error",
                                 "loc": ["body", "title"],
                                 "msg": "Title cannot be empty or only whitespace",
-                                "input": "   "
+                                "input": "   ",
                             }
                         ]
                     }
                 }
-            }
-        }
-    }
+            },
+        },
+    },
 )
 async def create_post(
     post_data: PostCreate,
     current_user: User = Depends(get_current_active_user),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> PostResponse:
     """
     Create a new post.
-    
+
     Args:
         post_data: Post creation data
         current_user: Current authenticated user
         post_service: Post service instance
-        
+
     Returns:
         Created post
     """
@@ -135,18 +132,18 @@ async def create_post(
                                     "username": "john_doe",
                                     "first_name": "John",
                                     "last_name": "Doe",
-                                    "is_creator": True
+                                    "is_creator": True,
                                 },
-                                "content_preview": "FastAPI is a modern, fast web framework for building APIs with Python..."
+                                "content_preview": "FastAPI is a modern, fast web framework for building APIs with Python...",
                             }
                         ],
                         "total": 42,
                         "page": 1,
                         "per_page": 10,
-                        "total_pages": 5
+                        "total_pages": 5,
                     }
                 }
-            }
+            },
         },
         422: {
             "description": "Invalid query parameters",
@@ -158,27 +155,29 @@ async def create_post(
                                 "type": "greater_than_equal",
                                 "loc": ["query", "page"],
                                 "msg": "Input should be greater than or equal to 1",
-                                "input": 0
+                                "input": 0,
                             }
                         ]
                     }
                 }
-            }
-        }
-    }
+            },
+        },
+    },
 )
 async def get_posts(
     page: int = Query(1, ge=1, description="Page number (1-based)"),
     per_page: int = Query(10, ge=1, le=100, description="Number of posts per page"),
     published_only: bool = Query(True, description="Show only published posts"),
     creator_id: Optional[UUID] = Query(None, description="Filter by creator ID"),
-    search: Optional[str] = Query(None, min_length=1, max_length=100, description="Search in title and content"),
+    search: Optional[str] = Query(
+        None, min_length=1, max_length=100, description="Search in title and content"
+    ),
     current_user: Optional[User] = Depends(get_optional_current_user),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> PostListResponse:
     """
     Get paginated list of posts with filtering.
-    
+
     Args:
         page: Page number (1-based)
         per_page: Number of posts per page
@@ -187,37 +186,32 @@ async def get_posts(
         search: Optional search query
         current_user: Current user (optional)
         post_service: Post service instance
-        
+
     Returns:
         Paginated list of posts
     """
     # Create filters
     filters = PostFilters(
-        published_only=published_only,
-        creator_id=creator_id,
-        search=search
+        published_only=published_only, creator_id=creator_id, search=search
     )
-    
+
     # Get posts
     posts, total_count = await post_service.get_posts_paginated(
-        page=page,
-        per_page=per_page,
-        filters=filters,
-        current_user=current_user
+        page=page, per_page=per_page, filters=filters, current_user=current_user
     )
-    
+
     # Convert to summaries
     post_summaries = [post_service.create_post_summary(post) for post in posts]
-    
+
     # Calculate pagination info
     total_pages = (total_count + per_page - 1) // per_page
-    
+
     return PostListResponse(
         posts=post_summaries,
         total=total_count,
         page=page,
         per_page=per_page,
-        total_pages=total_pages
+        total_pages=total_pages,
     )
 
 
@@ -225,23 +219,23 @@ async def get_posts(
     "/my",
     response_model=PostListResponse,
     summary="Get current user's posts",
-    description="Get a paginated list of the current user's posts (including unpublished)."
+    description="Get a paginated list of the current user's posts (including unpublished).",
 )
 async def get_my_posts(
     page: int = Query(1, ge=1, description="Page number (1-based)"),
     per_page: int = Query(10, ge=1, le=100, description="Number of posts per page"),
     current_user: User = Depends(get_current_active_user),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> PostListResponse:
     """
     Get current user's posts with pagination.
-    
+
     Args:
         page: Page number (1-based)
         per_page: Number of posts per page
         current_user: Current authenticated user
         post_service: Post service instance
-        
+
     Returns:
         Paginated list of user's posts
     """
@@ -250,21 +244,21 @@ async def get_my_posts(
         creator_id=current_user.id,
         page=page,
         per_page=per_page,
-        include_unpublished=True
+        include_unpublished=True,
     )
-    
+
     # Convert to summaries
     post_summaries = [post_service.create_post_summary(post) for post in posts]
-    
+
     # Calculate pagination info
     total_pages = (total_count + per_page - 1) // per_page
-    
+
     return PostListResponse(
         posts=post_summaries,
         total=total_count,
         page=page,
         per_page=per_page,
-        total_pages=total_pages
+        total_pages=total_pages,
     )
 
 
@@ -272,55 +266,54 @@ async def get_my_posts(
     "/creator/{creator_id}",
     response_model=PostListResponse,
     summary="Get posts by creator",
-    description="Get a paginated list of posts by a specific creator."
+    description="Get a paginated list of posts by a specific creator.",
 )
 async def get_posts_by_creator(
     creator_id: UUID,
     page: int = Query(1, ge=1, description="Page number (1-based)"),
     per_page: int = Query(10, ge=1, le=100, description="Number of posts per page"),
     current_user: Optional[User] = Depends(get_optional_current_user),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> PostListResponse:
     """
     Get posts by a specific creator.
-    
+
     Args:
         creator_id: Creator's user ID
         page: Page number (1-based)
         per_page: Number of posts per page
         current_user: Current user (optional)
         post_service: Post service instance
-        
+
     Returns:
         Paginated list of creator's posts
     """
     # Determine if we should include unpublished posts
     # Only if current user is the creator or has creator privileges
-    include_unpublished = (
-        current_user is not None and 
-        (current_user.id == creator_id or current_user.is_creator)
+    include_unpublished = current_user is not None and (
+        current_user.id == creator_id or current_user.is_creator
     )
-    
+
     # Get creator's posts
     posts, total_count = await post_service.get_posts_by_creator(
         creator_id=creator_id,
         page=page,
         per_page=per_page,
-        include_unpublished=include_unpublished
+        include_unpublished=include_unpublished,
     )
-    
+
     # Convert to summaries
     post_summaries = [post_service.create_post_summary(post) for post in posts]
-    
+
     # Calculate pagination info
     total_pages = (total_count + per_page - 1) // per_page
-    
+
     return PostListResponse(
         posts=post_summaries,
         total=total_count,
         page=page,
         per_page=per_page,
-        total_pages=total_pages
+        total_pages=total_pages,
     )
 
 
@@ -328,17 +321,15 @@ async def get_posts_by_creator(
     "/{post_id}",
     response_model=PostResponse,
     summary="Get post by ID",
-    description="Get a specific post by its ID."
+    description="Get a specific post by its ID.",
 )
-async def get_post(
-    post: Post = Depends(get_post_by_id)
-) -> PostResponse:
+async def get_post(post: Post = Depends(get_post_by_id)) -> PostResponse:
     """
     Get a post by ID.
-    
+
     Args:
         post: Post from dependency
-        
+
     Returns:
         Post details
     """
@@ -349,17 +340,17 @@ async def get_post(
     "/slug/{slug}",
     response_model=PostResponse,
     summary="Get post by slug",
-    description="Get a specific post by its slug."
+    description="Get a specific post by its slug.",
 )
 async def get_post_by_slug_endpoint(
-    post: Post = Depends(get_post_by_slug)
+    post: Post = Depends(get_post_by_slug),
 ) -> PostResponse:
     """
     Get a post by slug.
-    
+
     Args:
         post: Post from dependency
-        
+
     Returns:
         Post details
     """
@@ -370,21 +361,21 @@ async def get_post_by_slug_endpoint(
     "/{post_id}",
     response_model=PostResponse,
     summary="Update post",
-    description="Update a post. Only the post owner or creators can update posts."
+    description="Update a post. Only the post owner or creators can update posts.",
 )
 async def update_post(
     post_data: PostUpdate,
     post: Post = Depends(get_editable_post_by_id),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> PostResponse:
     """
     Update a post.
-    
+
     Args:
         post_data: Post update data
         post: Post from dependency (with edit permission check)
         post_service: Post service instance
-        
+
     Returns:
         Updated post
     """
@@ -396,28 +387,27 @@ async def update_post(
     "/{post_id}/publish",
     response_model=PostResponse,
     summary="Publish post",
-    description="Publish a post. Only the post owner can publish their posts."
+    description="Publish a post. Only the post owner can publish their posts.",
 )
 async def publish_post(
     post: Post = Depends(get_owned_post_by_id),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> PostResponse:
     """
     Publish a post.
-    
+
     Args:
         post: Post from dependency (with ownership check)
         post_service: Post service instance
-        
+
     Returns:
         Published post
     """
     if post.is_published:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Post is already published"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Post is already published"
         )
-    
+
     # Update post to published
     post_data = PostUpdate(is_published=True)
     updated_post = await post_service.update_post(post, post_data)
@@ -428,28 +418,28 @@ async def publish_post(
     "/{post_id}/unpublish",
     response_model=PostResponse,
     summary="Unpublish post",
-    description="Unpublish a post. Only the post owner can unpublish their posts."
+    description="Unpublish a post. Only the post owner can unpublish their posts.",
 )
 async def unpublish_post(
     post: Post = Depends(get_owned_post_by_id),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> PostResponse:
     """
     Unpublish a post.
-    
+
     Args:
         post: Post from dependency (with ownership check)
         post_service: Post service instance
-        
+
     Returns:
         Unpublished post
     """
     if not post.is_published:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Post is already unpublished"
+            detail="Post is already unpublished",
         )
-    
+
     # Update post to unpublished
     post_data = PostUpdate(is_published=False)
     updated_post = await post_service.update_post(post, post_data)
@@ -460,15 +450,15 @@ async def unpublish_post(
     "/{post_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete post",
-    description="Delete a post. Only the post owner or creators can delete posts."
+    description="Delete a post. Only the post owner or creators can delete posts.",
 )
 async def delete_post(
     post: Post = Depends(get_editable_post_by_id),
-    post_service: PostService = Depends(get_post_service)
+    post_service: PostService = Depends(get_post_service),
 ) -> None:
     """
     Delete a post.
-    
+
     Args:
         post: Post from dependency (with edit permission check)
         post_service: Post service instance
