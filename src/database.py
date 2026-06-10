@@ -8,7 +8,6 @@ from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import Column, DateTime, func
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
-from datetime import datetime
 
 from .config import settings
 
@@ -71,7 +70,6 @@ get_db_session = get_db
 
 async def create_tables():
     """Create all database tables."""
-    # Import all models to ensure they are registered with SQLAlchemy
     from ..users.models import User  # noqa: F401
     from ..posts.models import Post  # noqa: F401
     from ..auth.models import RefreshToken  # noqa: F401
