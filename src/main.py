@@ -13,7 +13,6 @@ from .config import settings
 from .database import engine
 from .auth.router import router as auth_router
 from .users.router import router as users_router
-from .posts.router import router as posts_router
 from .exceptions import (
     APIException,
     api_exception_handler,
@@ -156,7 +155,6 @@ def create_app() -> FastAPI:
     # Include routers with API prefix
     app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
     app.include_router(users_router, prefix=settings.API_V1_PREFIX)
-    app.include_router(posts_router, prefix=settings.API_V1_PREFIX)
 
     return app
 

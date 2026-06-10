@@ -71,7 +71,6 @@ get_db_session = get_db
 async def create_tables():
     """Create all database tables."""
     from ..users.models import User  # noqa: F401
-    from ..posts.models import Post  # noqa: F401
     from ..auth.models import RefreshToken  # noqa: F401
 
     async with engine.begin() as conn:
