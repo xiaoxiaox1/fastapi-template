@@ -87,9 +87,9 @@ class Settings(BaseSettings):
         if not v:
             raise ValueError("DATABASE_URL is required")
         
-        # Check if it's a valid PostgreSQL URL
-        if not (v.startswith("postgresql://") or v.startswith("postgresql+asyncpg://")):
-            raise ValueError("DATABASE_URL must be a valid PostgreSQL URL")
+        # Check if it's a valid PostgreSQL or SQLite URL
+        if not (v.startswith("postgresql://") or v.startswith("postgresql+asyncpg://") or v.startswith("sqlite+aiosqlite://")):
+            raise ValueError("DATABASE_URL must be a valid PostgreSQL or SQLite URL")
         
         return v
     

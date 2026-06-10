@@ -11,16 +11,22 @@ import uuid
 
 from .config import settings
 
-# Create async engine with connection pooling
-engine = create_async_engine(
-    settings.get_database_url(),
-    echo=settings.DEBUG,
-    pool_pre_ping=True,
-    pool_recycle=settings.DATABASE_POOL_RECYCLE,
-    pool_size=settings.DATABASE_POOL_SIZE,
-    max_overflow=settings.DATABASE_MAX_OVERFLOW,
-    pool_timeout=settings.DATABASE_POOL_TIMEOUT,
-)
+# Create async engine with appropriate parameters for database dialect
+db_url = settings.get_database_url()
+engine_kwargs = {
+    "echo": settings.DEBUG,
+}
+
+if db_url.startswith("postgresql"):
+    engine_kwargs.update({
+        "pool_pre_ping": True,
+        "pool_recycle": settings.DATABASE_POOL_RECYCLE,
+        "pool_size": settings.DATABASE_POOL_SIZE,
+        "max_overflow": settings.DATABASE_MAX_OVERFLOW,
+        "pool_timeout": settings.DATABASE_POOL_TIMEOUT,
+    })
+
+engine = create_async_engine(db_url, **engine_kwargs)
 
 # Create async session factory
 AsyncSessionLocal = async_sessionmaker(

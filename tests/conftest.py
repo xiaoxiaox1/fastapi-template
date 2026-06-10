@@ -1,6 +1,25 @@
-"""
-Test configuration and fixtures.
-"""
+import os
+from pathlib import Path
+
+# Load testing environment variables to override any local .env file
+for env_path in [
+    Path(__file__).parent.parent / "config" / ".env.base",
+    Path(__file__).parent.parent / "config" / "environments" / ".env.testing",
+]:
+    if env_path.exists():
+        with open(env_path) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, val = line.split("=", 1)
+                    val_str = val.strip()
+                    if val_str.startswith('"') and val_str.endswith('"'):
+                        val_str = val_str[1:-1]
+                    elif val_str.startswith("'") and val_str.endswith("'"):
+                        val_str = val_str[1:-1]
+                    os.environ[key.strip()] = val_str
+
+
 import pytest
 import asyncio
 from typing import AsyncGenerator

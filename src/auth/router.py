@@ -55,7 +55,7 @@ async def get_auth_service(db: AsyncSession = Depends(get_db)) -> AuthService:
                                 "type": "value_error",
                                 "loc": ["body", "email"],
                                 "msg": "field required",
-                                "input": null,
+                                "input": None,
                             }
                         ]
                     }
